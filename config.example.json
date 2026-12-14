@@ -1,0 +1,31 @@
+{
+  "listeners": {
+    "normal": "127.0.0.1:8881",
+    "priority": "127.0.0.1:8882"
+  },
+  "upstream": "http://127.0.0.1:4000",
+  "capacity": 40,
+  "priority_capacity": 5,
+  "windows_peer_check_interval": "0s",
+  "retry_grace": "250ms",
+  "reservation_timeout": "60s",
+  "trust_nginx_real_ip": false,
+  "read_header_timeout": "10s",
+  "max_body_bytes": 4194304,
+  "upload_timeout": "60s",
+  "queue_wait_timeout": "25m",
+  "upstream_connect_timeout": "10s",
+  "upstream_response_header_timeout": "5m",
+  "stream_idle_timeout": "5m",
+  "max_request_duration": "2h",
+  "shutdown_timeout": "60s",
+  "rabbitmq": {
+    "address": "127.0.0.1:5672",
+    "vhost": "example_vhost",
+    "username": "example_user",
+    "password_file": "rabbitmq.password",
+    "queue": "example.normal",
+    "priority_queue": "example.priority",
+    "confirm_timeout": "10s"
+  }
+}

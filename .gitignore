@@ -1,0 +1,24 @@
+# Track only project sources, documentation and build dependencies.
+/*
+!/.gitignore
+!/README.md
+!/config.example.json
+!/go.mod
+!/go.sum
+!/*.go
+!/vendor/
+/vendor/**
+!/vendor/**/
+!/vendor/modules.txt
+!/vendor/github.com/rabbitmq/amqp091-go/*.go
+!/vendor/github.com/rabbitmq/amqp091-go/LICENSE
+
+*_test.go
+tests/
+TODO*
+*.tmp*
+*.temp.*
+*.local.*
+*.bak
+*.password
+.env*
