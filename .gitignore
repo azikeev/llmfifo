@@ -6,12 +6,7 @@
 !/go.mod
 !/go.sum
 !/*.go
-!/vendor/
-/vendor/**
-!/vendor/**/
-!/vendor/modules.txt
-!/vendor/github.com/rabbitmq/amqp091-go/*.go
-!/vendor/github.com/rabbitmq/amqp091-go/LICENSE
+/vendor/
 
 *_test.go
 tests/
