@@ -54,4 +54,4 @@ Copy-Item config.example.json config.json
 | [forwarding.go](forwarding.go) | Читает тело запроса с ограничением размера, пересылает запрос серверу модели и передаёт ответ клиенту, включая SSE. |
 | [peer.go](peer.go) | Читает данные о соединении из заголовков NGINX и отслеживает отключение клиента во время ожидания. |
 | [peer_windows.go](peer_windows.go) | Получает таблицу TCP-соединений через Windows API для дополнительной проверки отключений. Собирается только на Windows. |
-| [config.example.json](config.example.json) | Шаблон локального файла config.json с адресами сервисов, лимитами и таймаутами. |
+| [config.example.json](config.example.json) | Шаблон локального файла `config.json`. [Описание всех параметров](CONFIG.md). |

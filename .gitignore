@@ -2,6 +2,7 @@
 /*
 !/.gitignore
 !/README.md
+!/CONFIG.md
 !/config.example.json
 !/go.mod
 !/go.sum
