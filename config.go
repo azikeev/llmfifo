@@ -15,6 +15,8 @@ import (
 )
 
 type config struct {
+	Cache       cacheConfig  `json:"invalid_key_cache"`
+	Metrics     string       `json:"metrics_listen"`
 	PeerCheck   string       `json:"windows_peer_check_interval"`
 	RetryGrace  string       `json:"retry_grace"`
 	Retry       string       `json:"reservation_timeout"`
@@ -132,6 +134,7 @@ func (c *config) Validate() (limits, *url.URL, error) {
 }
 
 type application struct {
+	monitor        *http.Server
 	server         *http.Server
 	priorityServer *http.Server
 	high           *queue
@@ -168,7 +171,15 @@ func loadServer(path string) (*application, error) {
 		IdleConnTimeout:       l.idle,
 		DisableCompression:    true,
 	}
-	q.next = forwarder(u, tr, l.idle)
+	q.cache, err = c.Cache.open(filepath.Dir(path))
+	if err != nil {
+		return nil, err
+	}
+	var normal http.RoundTripper = tr
+	if q.cache != nil {
+		normal = checkingTransport{tr, q.cache}
+	}
+	q.next = forwarder(u, normal, l.idle)
 	highLimits := l
 	highLimits.retry = 0
 	highLimits.trustRealIP = false
@@ -177,9 +188,17 @@ func loadServer(path string) (*application, error) {
 	high := newQueue(c.PriorityCapacity, highLimits, highBroker)
 	high.scheduler = q.scheduler
 	high.priority = true
-	high.next = q.next
+	high.next = forwarder(u, tr, l.idle)
 	server := func(addr string, h http.Handler) *http.Server {
 		return &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: min(l.header, l.upload, l.wait), ReadTimeout: min(l.upload, l.wait)}
 	}
-	return &application{server: server(c.Listeners.Normal, q), q: q, priorityServer: server(c.Listeners.Priority, high), high: high}, nil
+	app := &application{server: server(c.Listeners.Normal, q), q: q, priorityServer: server(c.Listeners.Priority, high), high: high}
+	if c.Metrics != "" {
+		h, p, e := net.SplitHostPort(c.Metrics)
+		if e != nil || !local(h) || !validPort(p) {
+			return nil, fmt.Errorf("metrics_listen requires loopback host:port")
+		}
+		app.monitor = &http.Server{Addr: c.Metrics, Handler: http.HandlerFunc(app.metrics), ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second}
+	}
+	return app, nil
 }

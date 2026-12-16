@@ -4,6 +4,14 @@
     "priority": "127.0.0.1:8882"
   },
   "upstream": "http://127.0.0.1:4000",
+  "metrics_listen": "127.0.0.1:8883",
+  "invalid_key_cache": {
+    "address": "127.0.0.1:6379",
+    "prefix": "llm-fifo:invalid:v1:",
+    "timeout": "150ms",
+    "password_file": "garnet.password",
+    "username": "fifo"
+  },
   "capacity": 40,
   "priority_capacity": 5,
   "windows_peer_check_interval": "0s",

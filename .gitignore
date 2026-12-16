@@ -18,3 +18,4 @@ TODO*
 *.bak
 *.password
 .env*
+!/monitor_test.go

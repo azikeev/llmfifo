@@ -26,6 +26,8 @@ type ticket struct {
 }
 
 type queue struct {
+	cache         *negativeCache
+	stats         queueStats
 	sequence      uint64
 	priorityReady bool
 	changed       chan struct{}
@@ -150,6 +152,9 @@ func (q *queue) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "request body too large", 413)
 		return
 	}
+	if q.cache.reject(w, r) {
+		return
+	}
 	o, eligible := q.ownerOf(r)
 	peer := readPeer(r.Header, o)
 
@@ -169,6 +174,9 @@ func (q *queue) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	t, status = q.register(start)
 	if t == nil {
 		if status != 429 || !eligible || !q.probe(o) {
+			if status == 429 {
+				q.stats.overflows.Add(1)
+			}
 			http.Error(w, http.StatusText(status), status)
 			return
 		}
@@ -202,15 +210,18 @@ func (q *queue) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		t = restored
 		start = t.start
+		q.stats.restores.Add(1)
 		slog.Info("queue position restored", "request_id", t.id)
 	} else {
 		if t == nil {
+			q.stats.overflows.Add(1)
 			http.Error(w, "queue full", 429)
 			return
 		}
 		q.mu.Lock()
 		t.owner = o
 		t.body = body
+		q.stats.admissions.Add(1)
 		t.uploaded = true
 		q.refreshPriority()
 		close(t.resolved)
@@ -229,6 +240,7 @@ func (q *queue) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			detached = eligible
 			return
 		case <-wait.C:
+			q.stats.timeouts.Add(1)
 			http.Error(w, "queue timeout", 504)
 			return
 		case <-signal:
@@ -252,10 +264,14 @@ func (q *queue) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "broker unavailable", 503)
 		return
 	case 504:
+		q.stats.timeouts.Add(1)
 		http.Error(w, "queue timeout", 504)
 		return
 	}
 	defer q.scheduler.release()
+	if q.cache.reject(w, r) {
+		return
+	}
 	if waiting.Err() == nil && q.limits.peerCheck > 0 && q.limits.trustRealIP && peer.closed() {
 		detached = eligible
 		return
@@ -271,6 +287,7 @@ func (q *queue) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 	}
 	if time.Since(start) >= q.limits.wait {
+		q.stats.timeouts.Add(1)
 		http.Error(w, "queue timeout", 504)
 		return
 	}
@@ -280,6 +297,8 @@ func (q *queue) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	q.notifyRetries()
 	q.mu.Unlock()
 	active := time.Now()
+	q.stats.started.Add(1)
+	q.stats.waitNS.Add(uint64(active.Sub(start)))
 	parent := r.Context()
 	if drainJSON {
 		parent = context.WithValue(context.WithoutCancel(parent), clientKey{}, parent)
@@ -287,6 +306,8 @@ func (q *queue) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(parent, q.limits.active)
 	defer cancel()
 	defer func() {
+		q.stats.finished.Add(1)
+		q.stats.activeNS.Add(uint64(time.Since(active)))
 		slog.Info("request finished", "request_id", t.id, "priority", q.priority, "queue_wait_ms", active.Sub(start).Milliseconds(), "processing_ms", time.Since(active).Milliseconds())
 	}()
 	q.next.ServeHTTP(w, r.WithContext(ctx))

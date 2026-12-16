@@ -69,7 +69,15 @@ func (a *application) run(ctx context.Context) error {
 		}
 		defer func() { q.stop(); conn.CloseDeadline(time.Now().Add(time.Second)) }()
 	}
-	stopped := make(chan error, 2)
+	stopped := make(chan error, 3)
+	if a.monitor != nil {
+		listener, e := net.Listen("tcp", a.monitor.Addr)
+		if e != nil {
+			return e
+		}
+		defer a.monitor.Close()
+		go func() { stopped <- a.monitor.Serve(listener) }()
+	}
 	go func() { stopped <- a.server.Serve(normal) }()
 	go func() { stopped <- a.priorityServer.Serve(priority) }()
 	slog.Info("gateway started", "normal", normal.Addr(), "priority", priority.Addr())
